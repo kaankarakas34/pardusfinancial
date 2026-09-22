@@ -17,6 +17,7 @@ import {
   Target,
   X,
 } from "lucide-react";
+import { seoPages, type SeoContent } from "./seoContent";
 
 type Page = {
   path: string;
@@ -319,6 +320,36 @@ pageMap["/finansal-icgoruler"] = pageMap["/icgoruler"];
 pageMap["/sik-sorulan-sorular"] = pageMap["/sss"];
 
 const menuGroups = [
+  {
+    title: "Planlama",
+    path: "/finansal-planlama",
+    items: [
+      {
+        path: "/finansal-planlama",
+        eyebrow: "Ana Hizmet",
+        title: "Finansal Planlama",
+        intro: "Gelir, gider, nakit, yatırım ve finansman hedeflerini tek modelde yönetin.",
+      },
+      {
+        path: "/vergi-planlama",
+        eyebrow: "Ana Hizmet",
+        title: "Vergi Planlama",
+        intro: "Ticari kararların vergi ve nakit etkisini işlem öncesinde değerlendirin.",
+      },
+      {
+        path: "/blog/finansal-plan-nasil-hazirlanir",
+        eyebrow: "Rehber",
+        title: "Finansal Plan Nasıl Hazırlanır?",
+        intro: "Şirketler için sürücü bazlı, adım adım finansal plan hazırlama rehberi.",
+      },
+      {
+        path: "/blog/vergi-planlamasi-nedir",
+        eyebrow: "Rehber",
+        title: "Vergi Planlaması Nedir?",
+        intro: "Mevzuata uygun vergi planlamasının kapsamı, zamanı ve temel kontrolleri.",
+      },
+    ],
+  },
   { title: "Hizmetler", path: "/hizmetler", items: services },
   {
     title: "Çözümler",
@@ -816,28 +847,113 @@ const detailedPages: Record<string, DetailedPage> = {
 };
 
 function App() {
-  const [route, setRoute] = useState(window.location.pathname === "/" ? "/" : window.location.pathname);
+  const normalizeRoute = (path: string) => path === "/" ? "/" : path.replace(/\/+$/, "");
+  const [route, setRoute] = useState(normalizeRoute(window.location.pathname));
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
-    const onPop = () => setRoute(window.location.pathname);
+    const onPop = () => setRoute(normalizeRoute(window.location.pathname));
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
   }, []);
 
   const navigate = (path: string) => {
-    window.history.pushState({}, "", path);
-    setRoute(path);
+    const normalized = normalizeRoute(path);
+    window.history.pushState({}, "", normalized);
+    setRoute(normalized);
     setMobileOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   const page = pageMap[route];
+  const seoPage = seoPages[route];
+
+  useEffect(() => {
+    const siteName = "Pardus Financial";
+    const homeTitle = "Finansal Planlama ve Vergi Planlama | Pardus Financial";
+    const homeDescription = "Şirketler için finansal planlama, vergi planlama, nakit akışı ve kârlılık danışmanlığı. Kararlarınızı ölçülebilir senaryolarla yönetin.";
+    const title = seoPage?.seoTitle ?? (page?.title ? `${page.title} | ${siteName}` : homeTitle);
+    const description = seoPage?.description ?? page?.intro ?? homeDescription;
+    const canonicalUrl = `${window.location.origin}${route === "/" ? "/" : route}`;
+
+    document.title = title;
+    const setMeta = (selector: string, attributes: Record<string, string>) => {
+      let element = document.head.querySelector<HTMLMetaElement>(selector);
+      if (!element) {
+        element = document.createElement("meta");
+        document.head.appendChild(element);
+      }
+      Object.entries(attributes).forEach(([key, value]) => element!.setAttribute(key, value));
+    };
+    setMeta('meta[name="description"]', { name: "description", content: description });
+    setMeta('meta[name="robots"]', { name: "robots", content: route !== "/" && !page && !seoPage ? "noindex, nofollow" : "index, follow, max-image-preview:large" });
+    setMeta('meta[property="og:title"]', { property: "og:title", content: title });
+    setMeta('meta[property="og:description"]', { property: "og:description", content: description });
+    setMeta('meta[property="og:type"]', { property: "og:type", content: seoPage?.type === "article" ? "article" : "website" });
+    setMeta('meta[property="og:url"]', { property: "og:url", content: canonicalUrl });
+    setMeta('meta[name="twitter:card"]', { name: "twitter:card", content: "summary_large_image" });
+
+    let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement("link");
+      canonical.rel = "canonical";
+      document.head.appendChild(canonical);
+    }
+    canonical.href = canonicalUrl;
+
+    document.querySelectorAll('script[data-pardus-schema="true"]').forEach((node) => node.remove());
+    const schemas: object[] = [
+      {
+        "@context": "https://schema.org",
+        "@type": "Organization",
+        name: siteName,
+        url: window.location.origin,
+        logo: `${window.location.origin}${brandLogo}`,
+      },
+    ];
+    if (seoPage) {
+      schemas.push({
+        "@context": "https://schema.org",
+        "@type": seoPage.type === "article" ? "Article" : "Service",
+        name: seoPage.title,
+        headline: seoPage.title,
+        description: seoPage.description,
+        dateModified: "2026-09-22",
+        provider: { "@type": "Organization", name: siteName },
+        mainEntityOfPage: canonicalUrl,
+      });
+      schemas.push({
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        mainEntity: seoPage.faq.map((item) => ({
+          "@type": "Question",
+          name: item.question,
+          acceptedAnswer: { "@type": "Answer", text: item.answer },
+        })),
+      });
+      schemas.push({
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Ana Sayfa", item: `${window.location.origin}/` },
+          ...(seoPage.type === "article" ? [{ "@type": "ListItem", position: 2, name: "İçgörüler", item: `${window.location.origin}/icgoruler` }] : []),
+          { "@type": "ListItem", position: seoPage.type === "article" ? 3 : 2, name: seoPage.title, item: canonicalUrl },
+        ],
+      });
+    }
+    schemas.forEach((schema) => {
+      const script = document.createElement("script");
+      script.type = "application/ld+json";
+      script.dataset.pardusSchema = "true";
+      script.text = JSON.stringify(schema);
+      document.head.appendChild(script);
+    });
+  }, [route, page, seoPage]);
 
   return (
     <div className="min-h-screen bg-pearl text-ink">
       <Header navigate={navigate} mobileOpen={mobileOpen} setMobileOpen={setMobileOpen} />
-      {route === "/" ? <Home navigate={navigate} /> : <InnerPage page={page} navigate={navigate} />}
+      {route === "/" ? <Home navigate={navigate} /> : seoPage ? <SeoPageView page={seoPage} navigate={navigate} /> : <InnerPage page={page} navigate={navigate} />}
       <Footer navigate={navigate} />
     </div>
   );
@@ -895,7 +1011,7 @@ function Header({
           ))}
         </nav>
         <button onClick={() => navigate("/iletisim")} className="hidden rounded-[8px] bg-ink px-5 py-3 text-sm font-semibold text-white shadow-panel transition hover:bg-emerald lg:inline-flex">
-          Finansal Check-up Talep Et
+          Planlama Görüşmesi Talep Et
         </button>
         <button className="rounded-[8px] border border-ink/10 p-2 lg:hidden" onClick={() => setMobileOpen(!mobileOpen)} aria-label="Menü">
           {mobileOpen ? <X size={22} /> : <Menu size={22} />}
@@ -986,24 +1102,24 @@ function Hero({ navigate }: { navigate: (path: string) => void }) {
       <div className="mx-auto grid min-h-[calc(100vh-40px)] max-w-7xl items-center gap-12 px-5 pb-20 lg:grid-cols-[1fr_.95fr] lg:px-8">
         <motion.div initial={{ opacity: 0, y: 28 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8 }}>
           <div className="inline-flex items-center gap-2 rounded-full border border-emerald/20 bg-white/70 px-4 py-2 text-xs font-semibold uppercase tracking-[.18em] text-emerald backdrop-blur">
-            <Sparkles size={14} /> Dış Kaynak Finans Departmanı
+            <Sparkles size={14} /> Şirketler İçin Finansal Karar Desteği
           </div>
           <h1 className="mt-7 max-w-4xl text-balance text-5xl font-semibold leading-[1.02] tracking-normal text-ink sm:text-6xl lg:text-7xl">
-            Rakamları görmek yetmez. Ne yapmanız gerektiğini bilmelisiniz.
+            Finansal planlama ve vergi planlama ile geleceği görün.
           </h1>
           <p className="mt-7 max-w-2xl text-lg leading-8 text-steel">
-            Pardus Financial; finansal verilerinizi düzenler, analiz eder ve nakit, kârlılık, büyüme ve finansman kararlarınıza yön veren bir finans yönetim sistemi kurar.
+            Pardus Financial; şirket hedeflerinizi gelir, gider, nakit, yatırım, finansman ve vergi senaryolarına dönüştürür. Büyümenin ihtiyaç duyacağı kaynağı ve kararların vergi sonrası etkisini önceden görün.
           </p>
           <div className="mt-9 flex flex-col gap-3 sm:flex-row">
-            <button onClick={() => navigate("/iletisim")} className="inline-flex items-center justify-center gap-2 rounded-[8px] bg-ink px-6 py-4 text-sm font-semibold text-white shadow-panel transition hover:bg-emerald">
-              Bir Görüşme Planlayın <ArrowRight size={17} />
+            <button onClick={() => navigate("/finansal-planlama")} className="inline-flex items-center justify-center gap-2 rounded-[8px] bg-ink px-6 py-4 text-sm font-semibold text-white shadow-panel transition hover:bg-emerald">
+              Finansal Planlamayı İnceleyin <ArrowRight size={17} />
             </button>
-            <button onClick={() => navigate("/hizmetler")} className="inline-flex items-center justify-center gap-2 rounded-[8px] border border-ink/15 bg-white/70 px-6 py-4 text-sm font-semibold text-ink backdrop-blur transition hover:bg-white">
-              Hizmetleri İnceleyin
+            <button onClick={() => navigate("/vergi-planlama")} className="inline-flex items-center justify-center gap-2 rounded-[8px] border border-ink/15 bg-white/70 px-6 py-4 text-sm font-semibold text-ink backdrop-blur transition hover:bg-white">
+              Vergi Planlamayı İnceleyin
             </button>
           </div>
           <div className="mt-8 flex flex-wrap gap-2 text-xs font-medium text-steel">
-            {["Muhasebe", "Yönetim Raporlaması", "Nakit", "Bütçe", "Maliyet", "Finansman", "Yatırım Hazırlığı"].map((item) => (
+            {["Finansal Planlama", "Vergi Planlama", "Nakit Akışı", "Bütçe", "Kârlılık", "Finansman", "Şirket Değerleme"].map((item) => (
               <span key={item} className="rounded-full border border-ink/10 bg-white/55 px-3 py-2">{item}</span>
             ))}
           </div>
@@ -1094,6 +1210,129 @@ function ProblemSection() {
         ))}
       </div>
     </Section>
+  );
+}
+
+function SeoPageView({ page, navigate }: { page: SeoContent; navigate: (path: string) => void }) {
+  return (
+    <main className="pt-20">
+      <section className="relative overflow-hidden bg-ink py-20 text-white sm:py-28">
+        <div className="absolute inset-0 bg-[radial-gradient(circle_at_78%_20%,rgba(185,146,82,.24),transparent_34%),radial-gradient(circle_at_12%_88%,rgba(11,92,74,.42),transparent_38%)]" />
+        <img src={brandSymbol} alt="" aria-hidden="true" className="pointer-events-none absolute -right-24 top-10 w-[620px] opacity-[.06] invert" />
+        <div className="relative mx-auto max-w-5xl px-5 lg:px-8">
+          <nav aria-label="İçerik yolu" className="mb-8 flex flex-wrap items-center gap-2 text-xs text-white/55">
+            <button onClick={() => navigate("/")} className="hover:text-white">Ana Sayfa</button>
+            <span aria-hidden="true">/</span>
+            {page.type === "article" && <><button onClick={() => navigate("/icgoruler")} className="hover:text-white">İçgörüler</button><span aria-hidden="true">/</span></>}
+            <span className="text-white/80">{page.title}</span>
+          </nav>
+          <p className="text-xs font-semibold uppercase tracking-[.24em] text-gold">{page.eyebrow}</p>
+          <h1 className="mt-5 max-w-4xl text-4xl font-semibold leading-tight sm:text-6xl">{page.title}</h1>
+          <p className="mt-7 max-w-3xl text-lg leading-8 text-white/72">{page.intro}</p>
+          <div className="mt-7 flex flex-wrap gap-3 text-xs text-white/55">
+            <span>Güncelleme: {page.updated}</span>
+            {page.readingTime && <><span aria-hidden="true">•</span><span>Okuma süresi: {page.readingTime}</span></>}
+          </div>
+          <button onClick={() => navigate("/iletisim")} className="mt-9 inline-flex items-center gap-2 rounded-[8px] bg-gold px-5 py-3 text-sm font-semibold text-ink">
+            Planlama Görüşmesi Talep Edin <ArrowRight size={17} />
+          </button>
+        </div>
+      </section>
+
+      <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 lg:grid-cols-[minmax(0,1fr)_300px] lg:px-8">
+        <article className="min-w-0">
+          <div className="rounded-[8px] border border-ink/10 bg-ivory p-6 text-sm leading-7 text-steel">
+            Bu içerik genel bilgilendirme amaçlıdır. Vergi, hukuk ve finansman sonuçları şirketin özel koşullarına ve güncel mevzuata göre değişebilir; yetki gerektiren konular ilgili uzmanlarla değerlendirilmelidir.
+          </div>
+          <div className="mt-12 grid gap-14">
+            {page.sections.map((section, sectionIndex) => (
+              <section key={section.title} id={`bolum-${sectionIndex + 1}`} className="scroll-mt-28">
+                <h2 className="text-3xl font-semibold leading-tight text-ink">{section.title}</h2>
+                {section.paragraphs?.map((paragraph) => (
+                  <p key={paragraph} className="mt-5 text-[17px] leading-8 text-steel">{paragraph}</p>
+                ))}
+                {section.bullets && (
+                  <ul className="mt-6 grid gap-3">
+                    {section.bullets.map((item) => (
+                      <li key={item} className="flex gap-3 rounded-[8px] border border-ink/10 bg-white p-4 text-sm leading-6 text-steel shadow-sm">
+                        <ShieldCheck className="mt-0.5 shrink-0 text-emerald" size={18} aria-hidden="true" />
+                        <span>{item}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {section.table && (
+                  <div className="mt-7 overflow-x-auto rounded-[8px] border border-ink/10 bg-white shadow-panel">
+                    <table className="w-full min-w-[680px] border-collapse text-left text-sm">
+                      <thead className="bg-ink text-white">
+                        <tr>{section.table.headers.map((header) => <th key={header} scope="col" className="px-5 py-4 font-semibold">{header}</th>)}</tr>
+                      </thead>
+                      <tbody>
+                        {section.table.rows.map((row, rowIndex) => (
+                          <tr key={row.join("-")} className={rowIndex % 2 ? "bg-ivory/65" : "bg-white"}>
+                            {row.map((cell, cellIndex) => <td key={cell} className={`border-t border-ink/8 px-5 py-4 leading-6 ${cellIndex === 0 ? "font-semibold text-ink" : "text-steel"}`}>{cell}</td>)}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </section>
+            ))}
+          </div>
+
+          {page.path.startsWith("/vergi") || page.path.includes("vergi") ? (
+            <aside className="mt-14 rounded-[8px] border border-emerald/20 bg-emerald/5 p-6">
+              <h2 className="text-xl font-semibold">Güncel ve resmi kaynaklar</h2>
+              <p className="mt-3 text-sm leading-6 text-steel">Oran, tarih ve parasal sınırları işlem tarihinde resmi kaynaklardan doğrulayın.</p>
+              <div className="mt-5 flex flex-wrap gap-3">
+                <a href="https://www.gib.gov.tr/" target="_blank" rel="noreferrer" className="rounded-[8px] bg-white px-4 py-3 text-sm font-semibold text-emerald shadow-sm">Gelir İdaresi Başkanlığı</a>
+                <a href="https://www.resmigazete.gov.tr/" target="_blank" rel="noreferrer" className="rounded-[8px] bg-white px-4 py-3 text-sm font-semibold text-emerald shadow-sm">Resmî Gazete</a>
+              </div>
+            </aside>
+          ) : null}
+
+          <section className="mt-16" aria-labelledby="faq-title">
+            <p className="text-xs font-semibold uppercase tracking-[.2em] text-copper">Sıkça Sorulan Sorular</p>
+            <h2 id="faq-title" className="mt-4 text-3xl font-semibold">Merak edilenler</h2>
+            <div className="mt-7 grid gap-3">
+              {page.faq.map((item) => (
+                <details key={item.question} className="rounded-[8px] border border-ink/10 bg-white p-6 shadow-sm">
+                  <summary className="cursor-pointer font-semibold text-ink">{item.question}</summary>
+                  <p className="mt-4 leading-7 text-steel">{item.answer}</p>
+                </details>
+              ))}
+            </div>
+          </section>
+
+          <section className="mt-16 rounded-[8px] bg-ink p-7 text-white sm:p-9">
+            <p className="text-xs font-semibold uppercase tracking-[.2em] text-gold">Pardus Financial</p>
+            <h2 className="mt-4 text-3xl font-semibold">Rakamları tek bir karar planında buluşturalım.</h2>
+            <p className="mt-4 max-w-2xl leading-7 text-white/65">Şirketinizin finansal hedeflerini, nakit ihtiyacını ve vergisel etkileri birlikte değerlendirmek için kapsam görüşmesi planlayın.</p>
+            <button onClick={() => navigate("/iletisim")} className="mt-7 inline-flex items-center gap-2 rounded-[8px] bg-gold px-5 py-3 text-sm font-semibold text-ink">Görüşme Talep Edin <ArrowRight size={17} /></button>
+          </section>
+        </article>
+
+        <aside className="h-fit lg:sticky lg:top-28">
+          <div className="rounded-[8px] border border-ink/10 bg-white p-5 shadow-panel">
+            <p className="text-xs font-semibold uppercase tracking-[.18em] text-copper">Bu sayfada</p>
+            <nav className="mt-4 grid gap-1" aria-label="Sayfa bölümleri">
+              {page.sections.map((section, index) => (
+                <a key={section.title} href={`#bolum-${index + 1}`} className="rounded-[8px] px-3 py-2 text-sm leading-5 text-steel transition hover:bg-ivory hover:text-ink">{section.title}</a>
+              ))}
+            </nav>
+          </div>
+          <div className="mt-5 rounded-[8px] border border-ink/10 bg-ivory p-5">
+            <p className="text-xs font-semibold uppercase tracking-[.18em] text-copper">İlgili içerikler</p>
+            <div className="mt-4 grid gap-2">
+              {page.related.map((item) => (
+                <button key={item.path} onClick={() => navigate(item.path)} className="rounded-[8px] bg-white px-4 py-3 text-left text-sm font-semibold leading-5 text-ink shadow-sm transition hover:text-emerald">{item.label}</button>
+              ))}
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
   );
 }
 
@@ -1234,7 +1473,7 @@ function InnerPage({ page, navigate }: { page?: Page; navigate: (path: string) =
         ) : current.path === "/sektorler" ? (
           <SectorsDetail navigate={navigate} />
         ) : current.path === "/icgoruler" ? (
-          <InsightsDetail />
+          <InsightsDetail navigate={navigate} />
         ) : (
           <>
             {current.bullets && (
@@ -1517,7 +1756,7 @@ function SectorsDetail({ navigate }: { navigate: (path: string) => void }) {
   );
 }
 
-function InsightsDetail() {
+function InsightsDetail({ navigate }: { navigate: (path: string) => void }) {
   const categories = [
     ["Nakit Yönetimi", "Acil ve yüksek niyetli sorunları yakalamak", "13 haftalık nakit, işletme sermayesi, tahsilat"],
     ["Kârlılık ve Maliyet", "Üretim, ticaret ve hizmet segmentlerini çekmek", "Ürün, müşteri, proje ve fiyatlandırma"],
@@ -1529,6 +1768,20 @@ function InsightsDetail() {
   const titles = ["Şirket kâr ediyor ama kasada neden para yok?", "13 haftalık nakit akış tahmini nasıl hazırlanır?", "Nakit dönüşüm döngüsü nedir ve nasıl kısaltılır?", "Alacak yaşlandırma raporu yönetim için nasıl okunur?", "Banka bakiyesi neden nakit yönetimi değildir?", "Finansal dashboardda hangi KPI'lar olmalı?", "Yapay zekâ finansal raporlamada nerede kullanılmalı?", "ERP var ama rapor yok: sorun teknoloji mi, veri modeli mi?"];
   return (
     <div className="grid gap-8">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-[.18em] text-copper">Yeni rehberler</p>
+        <h2 className="mt-4 text-3xl font-semibold">Finansal planlama ve vergi planlama içerik merkezi</h2>
+        <div className="mt-7 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {Object.values(seoPages).filter((item) => item.type === "article").map((item) => (
+            <button key={item.path} onClick={() => navigate(item.path)} className="rounded-[8px] border border-ink/10 bg-white p-6 text-left shadow-panel transition hover:-translate-y-1 hover:border-gold/50">
+              <span className="text-xs font-semibold uppercase tracking-[.16em] text-copper">{item.readingTime}</span>
+              <h3 className="mt-4 text-xl font-semibold leading-tight text-ink">{item.title}</h3>
+              <p className="mt-4 line-clamp-2 text-sm leading-6 text-steel">{item.description}</p>
+              <span className="mt-5 inline-flex items-center gap-2 text-sm font-semibold text-emerald">Rehberi okuyun <ArrowRight size={16} /></span>
+            </button>
+          ))}
+        </div>
+      </div>
       <div className="grid gap-6 lg:grid-cols-[.9fr_1.1fr]">
         <div className="rounded-[8px] border border-ink/10 bg-white p-7 shadow-panel">
           <h2 className="text-3xl font-semibold">İçerik omurgası</h2>
@@ -1776,8 +2029,8 @@ function Footer({ navigate }: { navigate: (path: string) => void }) {
         </div>
         {[
           ["Şirket", [["Hakkımızda", "/hakkimizda"], ["Çalışma Modeli", "/calisma-modelimiz"], ["SSS", "/sss"]]],
-          ["Hizmet", [["CFO", "/hizmetler/cfo-as-a-service"], ["Check-up", "/hizmetler/finansal-check-up"], ["Nakit", "/hizmetler/nakit-ve-isletme-sermayesi"]]],
-          ["Talep", [["Teknoloji", "/teknoloji"], ["İçgörüler", "/icgoruler"], ["İletişim", "/iletisim"]]],
+          ["Planlama", [["Finansal Planlama", "/finansal-planlama"], ["Vergi Planlama", "/vergi-planlama"], ["Finansal Plan Rehberi", "/blog/finansal-plan-nasil-hazirlanir"]]],
+          ["İçerik", [["Vergi Planlaması Nedir?", "/blog/vergi-planlamasi-nedir"], ["Finansal Projeksiyon", "/blog/finansal-projeksiyon-nedir"], ["İletişim", "/iletisim"]]],
         ].map(([title, links]) => (
           <div key={title as string}>
             <p className="text-sm font-semibold">{title as string}</p>

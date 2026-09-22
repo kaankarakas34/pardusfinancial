@@ -14,7 +14,7 @@ export default {
         ivory: "#f7f4ed",
         pearl: "#fbfaf6",
         gold: "#b99252",
-        copper: "#9f6a40",
+        copper: "#87542f",
         emerald: "#0b5c4a",
         frost: "rgba(255,255,255,.72)",
       },
